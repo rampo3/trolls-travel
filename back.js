@@ -383,6 +383,19 @@ function catalogItem(id) {
   return cosmetics.find(item => item.id === id);
 }
 
+function cosmeticIcon(item) {
+  const stroke = 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+  const icons = {
+    helmet: `<svg viewBox="0 0 48 48" ${stroke} aria-hidden="true"><path d="M10 30a14 14 0 0 1 28 0"/><path d="M8 30h32"/><path d="M22 30v6a4 4 0 0 1-8 0"/><path d="M24 16v-4"/></svg>`,
+    armor: `<svg viewBox="0 0 48 48" ${stroke} aria-hidden="true"><path d="M17 12l7 4 7-4 6 5-3 6v13H14V23l-3-6 6-5Z"/><path d="M24 16v20"/></svg>`,
+    weapon: `<svg viewBox="0 0 48 48" ${stroke} aria-hidden="true"><path d="M14 38 34 12"/><path d="M26 12h10v10"/><path d="M10 34l6 6"/><path d="M12 30l6 6"/></svg>`
+  };
+  if (item.id.endsWith("-none")) {
+    return `<svg viewBox="0 0 48 48" ${stroke} aria-hidden="true"><path d="M14 24h20"/></svg>`;
+  }
+  return icons[item.type] || icons.weapon;
+}
+
 function populateSelect(selectId, type) {
   const select = document.getElementById(selectId);
   const current = game.equipped[type];

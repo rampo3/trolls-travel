@@ -1,0 +1,70 @@
+/* =====================================================================
+   theme.css — Sixth Design Studio theme pack, applied to TrollsTravel.
+   Theme: PANEL (id: comic-panel) — Manga pages, loud, Wild collection.
+   Everything in the app is styled from these tokens only.
+   Re-brand: change --tp-h on the <html> element that carries data-theme.
+   ===================================================================== */
+
+@keyframes tp-pop{0%{transform:scale(.88);opacity:0}62%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}
+@keyframes tp-up{from{transform:translateY(var(--tp-reveal-dist,16px));opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes tp-down{from{transform:translateY(-16px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes tp-sheet{from{transform:translateY(102%)}to{transform:translateY(0)}}
+@keyframes tp-fade{from{opacity:0}to{opacity:1}}
+@keyframes tp-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes tp-curtain{from{clip-path:inset(100% 0 0 0);transform:translateY(var(--tp-reveal-dist,16px))}to{clip-path:inset(0 0 0 0);transform:translateY(0)}}
+@keyframes tp-rise{from{clip-path:inset(0 0 100% 0);transform:translateY(var(--tp-reveal-dist,16px))}to{clip-path:inset(0 0 0 0);transform:translateY(0)}}
+@keyframes tp-blur-in{from{opacity:0;filter:blur(16px);transform:scale(1.05) translateY(var(--tp-reveal-dist,16px))}to{opacity:1;filter:blur(0);transform:scale(1) translateY(0)}}
+@keyframes tp-glitch{0%{opacity:0;transform:translate3d(-6px,0,0);clip-path:inset(40% 0 38% 0)}18%{opacity:1;transform:translate3d(5px,0,0);clip-path:inset(12% 0 62% 0)}36%{transform:translate3d(-3px,0,0);clip-path:inset(68% 0 6% 0)}54%{transform:translate3d(2px,0,0);clip-path:inset(0 0 0 0)}72%{transform:translate3d(-1px,0,0)}100%{opacity:1;transform:none;clip-path:inset(0 0 0 0)}}
+@keyframes tp-tape{from{opacity:0;transform:rotate(-9deg) translateY(var(--tp-reveal-dist,16px)) scale(.95)}to{opacity:1;transform:rotate(var(--tp-img-tilt,0deg)) translateY(0) scale(1)}}
+@keyframes tp-zoom{from{transform:scale(1.16)}to{transform:scale(1)}}
+@keyframes tp-bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes tp-shake{10%,90%{transform:translateX(-2px)}30%,70%{transform:translateX(3px)}50%{transform:translateX(-4px)}}
+@keyframes tp-pulse{0%,100%{opacity:1}50%{opacity:.42}}
+@keyframes tp-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+@keyframes tp-shimmer{from{background-position:-160% 0}to{background-position:260% 0}}
+@keyframes tp-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes tp-spin{to{transform:rotate(360deg)}}
+@keyframes tp-blink{50%{opacity:0}}
+@keyframes tp-tilt{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(2.5deg)}}
+@keyframes tp-drift{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(4%,-3%,0) scale(1.12)}100%{transform:translate3d(0,0,0) scale(1)}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}}
+
+/* ---------- Stage / FX wrappers (Wild collection) ---------- */
+.tp-web-stage{position:relative;isolation:isolate;overflow:hidden;animation:var(--tp-3d-web,none);transform-origin:50% 50%}
+.tp-web-stage>.tp-fx{inset:-20%}
+.tp-fx{position:absolute;inset:-40%;z-index:-1;pointer-events:none;background:var(--tp-fx);background-size:var(--tp-fx-size);opacity:var(--tp-fx-op);mix-blend-mode:var(--tp-fx-blend);transform:var(--tp-fx-tf);animation:var(--tp-fx-anim)}
+.tp-screen{position:relative;isolation:isolate;overflow:hidden}
+.tp-stage{transform:var(--tp-3d);animation:var(--tp-3d-anim);transform-style:preserve-3d}
+
+/* ---------- Theme tokens ---------- */
+[data-theme="comic-panel"]{
+  --tp-h:0;--tp-fx:none;--tp-fx-size:auto;--tp-fx-anim:none;--tp-fx-op:0;--tp-fx-blend:normal;--tp-fx-tf:none;
+  --tp-3d:perspective(1200px) rotateZ(-1.5deg);--tp-3d-anim:none;--tp-3d-web:none;
+  --tp-dur-slow:360ms;--tp-stagger:40ms;--tp-reveal:tp-wipe;--tp-reveal-dist:20px;
+  --tp-img-r:0px;--tp-img-frame:2.5px solid #000000;--tp-img-sh:4px 4px 0 #000000;
+  --tp-img-filter:grayscale(1) contrast(1.5);--tp-img-overlay-op:0.3;--tp-img-blend:multiply;
+  --tp-img-tilt:0deg;--tp-img-ar:3 / 4;
+  --tp-bg:#ffffff;--tp-canvas:radial-gradient(#d0d0d0 1px, transparent 1.3px) 0 0 / 6px 6px, #ffffff;
+  --tp-surf:#ffffff;--tp-surf-2:#eeeeee;
+  --tp-ink:#000000;--tp-mute:#333333;
+  --tp-acc:#000000;--tp-acc-2:oklch(0.6 0.24 calc(var(--tp-h) + 10));--tp-acc-ink:#ffffff;
+  --tp-line:#000000;
+  --tp-grad:linear-gradient(135deg, #000000, oklch(0.6 0.24 calc(var(--tp-h) + 10)));
+  --tp-r:4px;--tp-r-sm:3px;--tp-r-lg:8px;--tp-r-btn:4px;
+  --tp-sh:5px 5px 0 #000000;--tp-sh-sm:2px 2px 0 #000000;
+  --tp-bw:2.5px;
+  --tp-font-display:'Bungee', system-ui;--tp-font-body:'Zen Kaku Gothic New', system-ui;--tp-font-mono:'JetBrains Mono', monospace;
+  --tp-w-display:400;--tp-track-display:0.02em;--tp-case-display:uppercase;--tp-hero:66px;
+  --tp-dur:120ms;--tp-ease:cubic-bezier(.2,1.3,.4,1);--tp-press:0.95;
+  --tp-tex:none;--tp-blur:none;
+
+  /* --- App tokens derived from the pack (never new raw colors) --- */
+  --tp-sh-pop:7px 7px 0 var(--tp-acc-2);      /* the red offset behind hero plates */
+  --tp-sh-in:inset 3px 3px 0 var(--tp-surf-2);/* sunk manga gutter */
+  --tp-plate:var(--tp-ink);                   /* inverted black plate */
+  --tp-plate-ink:var(--tp-acc-ink);
+  --tp-halftone:radial-gradient(var(--tp-surf-2) 1.2px, transparent 1.3px) 0 0 / 7px 7px;
+  --tp-speedlines:repeating-linear-gradient(112deg, transparent 0 9px, var(--tp-surf-2) 9px 10.5px);
+  --tp-page-gutter:var(--tp-bw) solid var(--tp-line);
+  --tp-nav-h:72px;
+}
