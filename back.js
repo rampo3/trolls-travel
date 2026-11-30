@@ -92,9 +92,50 @@ function loadState() {
 }
 
 let game = loadState();
+let coinsAtLastLocalSave = game.coins;
+
+function capturedZoneKey(zone) {
+  if (!zone || !isValidAreaPoints(zone.points)) return null;
+  return JSON.stringify(zone.points);
+}
+
+function mergeCapturedZones(primary, secondary) {
+  const merged = [];
+  const seen = new Set();
+
+  [...(Array.isArray(primary) ? primary : []), ...(Array.isArray(secondary) ? secondary : [])]
+    .forEach(zone => {
+      const key = capturedZoneKey(zone);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      merged.push({
+        area: Number.isFinite(zone.area) ? zone.area : 0,
+        points: zone.points.map(point => [point[0], point[1]])
+      });
+    });
+
+  return merged;
+}
 
 function saveState() {
   try {
+    const latest = loadState();
+    const coinsDelta = game.coins - coinsAtLastLocalSave;
+    latest.capturedZones = mergeCapturedZones(latest.capturedZones, game.capturedZones);
+    latest.owned = [...new Set([...(latest.owned || []), ...game.owned])];
+    latest.equipped = { ...latest.equipped, ...game.equipped };
+    latest.coins = Math.max(0, latest.coins + coinsDelta);
+    latest.capturedArea = Math.max(
+      Number.isFinite(latest.capturedArea) ? latest.capturedArea : 0,
+      Number.isFinite(game.capturedArea) ? game.capturedArea : 0
+    );
+    latest.playerNickname = game.playerNickname;
+    latest.territoryColor = game.territoryColor;
+    latest.shareTerritories = game.shareTerritories;
+    latest.shareTerritoriesConsentVersion = game.shareTerritoriesConsentVersion;
+    latest.captureCount = latest.capturedZones.length;
+    game = { ...game, ...latest, capturedZones: latest.capturedZones };
+    coinsAtLastLocalSave = game.coins;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(game));
   } catch {
     showToast("Не удалось сохранить прогресс в этом браузере.", true);
@@ -1210,6 +1251,7 @@ let userMarker = null;
 let routeLine = null;
 let watchId = null;
 let tracking = false;
+let finishInProgress = false;
 let routePoints = [];
 let routeFixes = [];
 let routeDistance = 0;
@@ -1224,6 +1266,7 @@ let onlineUserId = null;
 let onlineUser = null;
 let onlineRefreshTimer = null;
 let onlineMoveTimer = null;
+let onlineRefreshSequence = 0;
 
 function setOnlineStatus(message, isError = false) {
   const status = document.getElementById("onlineStatus");
@@ -1373,8 +1416,23 @@ function setAuthBusy(isBusy) {
 }
 
 function authErrorMessage(error) {
-  if (error?.message) return error.message;
-  return "Не удалось выполнить действие с аккаунтом. Попробуй ещё раз.";
+  const code = String(error?.code || "").toLowerCase();
+  if (code.includes("password")) {
+    return "Пароль не соответствует требованиям безопасности.";
+  }
+  if (code.includes("email")) {
+    return "Проверь адрес электронной почты и попробуй ещё раз.";
+  }
+  if (code.includes("rate") || code.includes("over_request")) {
+    return "Слишком много попыток. Подожди немного и попробуй снова.";
+  }
+  if (code.includes("invalid_credentials") || code === "invalid_grant") {
+    return "Неверная почта или пароль.";
+  }
+  if (code.includes("same_password")) {
+    return "Новый пароль должен отличаться от предыдущего.";
+  }
+  return "Не удалось выполнить действие с аккаунтом. Проверь данные и попробуй ещё раз.";
 }
 
 async function updateOnlineIdentity(user) {
@@ -1397,6 +1455,17 @@ async function createPlayerAccount() {
   const emailInput = document.getElementById("authEmail");
   const passwordInput = document.getElementById("authPassword");
   if (!emailInput.reportValidity() || !passwordInput.reportValidity()) return;
+  const password = passwordInput.value;
+  const hasLetter = /[^\d\W]/u.test(password);
+  const hasDigit = /\d/.test(password);
+  if (password.length < 12 || !hasLetter || !hasDigit) {
+    passwordInput.setCustomValidity(
+      "Пароль должен содержать не менее 12 символов, букву и цифру."
+    );
+    passwordInput.reportValidity();
+    passwordInput.setCustomValidity("");
+    return;
+  }
 
   applyLocalProfile(profile);
   setAuthBusy(true);
@@ -1550,6 +1619,22 @@ function onlineIsConfigured() {
   return Boolean(config.projectUrl && config.publishableKey);
 }
 
+async function withOnlineTimeout(promise, timeoutMs = 15000) {
+  let timeoutId = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timeoutId = setTimeout(
+      () => reject(new Error("Истекло время ожидания подключения к Supabase.")),
+      timeoutMs
+    );
+  });
+
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 function confirmTerritorySharing() {
   return window.confirm(
     "Публикация отправит точные границы каждого нового захвата и ваш тег игрока в общий мир, где их смогут видеть все. Эти границы могут раскрыть ваши маршруты; отключение остановит только будущую публикацию и не удалит уже опубликованные территории. Продолжить?"
@@ -1639,12 +1724,16 @@ async function initializeOnline() {
 
   try {
     onlineClient = window.supabase.createClient(config.projectUrl, config.publishableKey);
-    const { data, error } = await onlineClient.auth.getSession();
+    const { data, error } = await withOnlineTimeout(
+      onlineClient.auth.getSession()
+    );
     if (error) throw error;
 
     let session = data.session;
     if (!session) {
-      const result = await onlineClient.auth.signInAnonymously();
+      const result = await withOnlineTimeout(
+        onlineClient.auth.signInAnonymously()
+      );
       if (result.error) throw result.error;
       session = result.data.session;
     }
@@ -1696,6 +1785,7 @@ async function refreshOnlineTerritories(showFeedback = false) {
     return;
   }
 
+  const refreshSequence = ++onlineRefreshSequence;
   const bounds = map.getBounds();
   const { data, error } = await onlineClient
     .from("territories")
@@ -1706,6 +1796,8 @@ async function refreshOnlineTerritories(showFeedback = false) {
     .lte("min_lon", bounds.getEast())
     .order("created_at", { ascending: false })
     .limit(500);
+
+  if (refreshSequence !== onlineRefreshSequence) return;
 
   if (error) {
     console.error("Online territories could not be loaded:", error);
@@ -1961,9 +2053,6 @@ async function tryEatTerritory(points) {
   const minLon = Math.min(...longitudes);
   const maxLon = Math.max(...longitudes);
 
-  let totalEatenAreaM2 = 0;
-  const eatenPlayers = [];
-
   const { data: candidates, error: queryError } = await onlineClient
     .from("territories")
     .select("id,user_id,player_tag,area_m2")
@@ -1985,19 +2074,12 @@ async function tryEatTerritory(points) {
 
     if (error) return { error };
     if (data?.eaten) {
-      totalEatenAreaM2 += Number(data.eaten_area_m2) || 0;
-      if (data.target_player_tag && !eatenPlayers.includes(data.target_player_tag)) {
-        eatenPlayers.push(data.target_player_tag);
-      }
+      return {
+        eaten: true,
+        eatenAreaM2: Number(data.eaten_area_m2) || 0,
+        target_player_tag: data.target_player_tag || "другой игрок"
+      };
     }
-  }
-
-  if (totalEatenAreaM2 > 0) {
-    return {
-      eaten: true,
-      eatenAreaM2: totalEatenAreaM2,
-      target_player_tag: eatenPlayers.join(", ")
-    };
   }
 
   return null;
@@ -2494,7 +2576,8 @@ function handleGeoError(error) {
 
 function setRouteButtons() {
   document.getElementById("startRouteButton").disabled = tracking;
-  document.getElementById("finishRouteButton").disabled = !tracking;
+  document.getElementById("finishRouteButton").disabled =
+    !tracking || finishInProgress;
   document.getElementById("cancelRouteButton").disabled = !tracking;
   document.getElementById("routeBadge").textContent = tracking ? "МАРШРУТ" : "ГОТОВ";
 }
@@ -2511,6 +2594,7 @@ function startRoute() {
     return;
   }
 
+  finishInProgress = false;
   routePoints = [];
   routeFixes = [];
   routeDistance = 0;
@@ -2619,8 +2703,9 @@ function stopGpsWatch() {
 }
 
 async function finishRoute() {
-  if (!tracking) return;
+  if (!tracking || finishInProgress) return;
 
+  finishInProgress = true;
   tracking = false;
   stopGpsWatch();
   setRouteButtons();
@@ -2628,6 +2713,7 @@ async function finishRoute() {
   if (routePoints.length < 5) {
     setGpsStatus("Маршрут слишком короткий — нужно пройти больше точек.", "error");
     showToast("Недостаточно точек для захвата территории.", true);
+    finishInProgress = false;
     return;
   }
 
@@ -2713,6 +2799,7 @@ async function finishRoute() {
 
 function cancelRoute() {
   tracking = false;
+  finishInProgress = false;
   stopGpsWatch();
   routePoints = [];
   routeDistance = 0;
@@ -3002,3 +3089,22 @@ updateAppearanceControls();
 renderShop();
 updateMapStats();
 initializeOnline();
+
+window.addEventListener("storage", event => {
+  if (event.key !== STORAGE_KEY || event.newValue === null) return;
+
+  const previousCoins = game.coins;
+  game = loadState();
+  coinsAtLastLocalSave = game.coins;
+  reconcileSavedTerritoryArea();
+  updateWallet();
+  updateAppearanceControls();
+  renderShop();
+  renderProfileControls();
+  redrawCapturedTerritories(false);
+  updateMapStats();
+
+  if (previousCoins !== game.coins) {
+    showToast("Прогресс синхронизирован с другой вкладкой.");
+  }
+});
