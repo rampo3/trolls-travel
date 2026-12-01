@@ -1,198 +1,145 @@
 <!doctype html>
-<html lang="ru" data-theme="comic-panel" style="--tp-h: 0">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#0d0e0b">
   <link rel="icon" type="image/png" sizes="192x192" href="troll-icon-192.png">
   <link rel="apple-touch-icon" href="troll-icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <title>TrollsTravel — территория троллей</title>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Bungee&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap">
   <link rel="stylesheet"
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H"
         crossorigin="anonymous">
-  <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="css.css">
 </head>
 <body class="auth-landing">
   <header class="topbar">
     <a class="brand" href="#" data-screen="home" aria-label="На главный экран">
-      <span class="brand-mark" aria-hidden="true">T</span>
-      <span class="brand-word">Trolls<span class="brand-accent">Travel</span></span>
+      <span class="brand-mark">T</span>
+      <span>Trolls<span class="brand-accent">Travel</span></span>
     </a>
 
     <nav class="topnav" aria-label="Главное меню">
-      <button class="nav-button active" data-screen="home" type="button">
-        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M10 21v-6h4v6"/></svg>
-        <span class="nav-label">Главная</span>
-      </button>
-      <button class="nav-button" data-screen="map" type="button">
-        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>
-        <span class="nav-label">Карта</span>
-      </button>
-      <button class="nav-button" data-screen="character" type="button">
-        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4.3 3 7.7 7 9 4-1.3 7-4.7 7-9V6l-7-3Z"/><path d="M9 12h6"/><path d="M12 9v6"/></svg>
-        <span class="nav-label">Персонаж</span>
-      </button>
-      <button class="nav-button" data-screen="shop" type="button">
-        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1.4 12H5.4L4 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
-        <span class="nav-label">Магазин</span>
-      </button>
-      <button id="accountNavButton" class="nav-button" data-screen="auth" type="button" hidden>
-        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c.8-3.6 3.6-5.4 7-5.4S18.2 16.4 19 20"/></svg>
-        <span class="nav-label">Войти</span>
-      </button>
+      <button class="nav-button active" data-screen="home">Главная</button>
+      <button class="nav-button" data-screen="map">Карта</button>
+      <button class="nav-button" data-screen="character">Персонаж</button>
+      <button class="nav-button" data-screen="shop">Магазин</button>
+      <button id="accountNavButton" class="nav-button" data-screen="auth" hidden>Войти</button>
     </nav>
 
     <div class="wallet" title="Монеты начисляются за новую территорию и тратятся на косметику">
-      <svg class="wallet-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.4v9.2"/><path d="M9.2 10.2h4.4a2 2 0 0 1 0 4h-3.2"/></svg>
+      <span aria-hidden="true">◉</span>
       <span id="walletValue">∞</span>
       <small>монет</small>
     </div>
   </header>
 
   <main>
-<!-- Вход / аккаунт -->
-    <section id="authScreen" class="screen auth-screen active tp-web-stage">
-      <div class="tp-fx" aria-hidden="true"></div>
-      <div class="auth-split">
-        <aside class="auth-cover" aria-hidden="true">
-          <div class="cover-lines"></div>
-          <p class="cover-kicker">TROLLS TRAVEL · 第1話</p>
-          <p class="cover-sfx">ドン!</p>
-          <div class="cover-bubble">
-            Город — это панель.<br>Обведи её и забери.
-          </div>
-          <div class="cover-plate">
-            <span class="cover-glyph">♟</span>
-            <span class="cover-caption">TROLL EXPLORER</span>
-          </div>
-        </aside>
-
-        <div class="auth-card">
-          <p class="eyebrow">Вход в историю</p>
-          <h1>Заходи в игру</h1>
-          <p class="muted">
-            Аккаунт держит твоего тролля, монеты и все захваченные территории.
-            Гость тоже играет — но прогресс останется только в этом браузере.
+    <section id="authScreen" class="screen auth-screen active">
+      <div class="auth-card">
+        <p class="eyebrow">TROLLS TRAVEL</p>
+        <h1>Добро пожаловать</h1>
+        <p class="muted">
+          Аккаунт хранит твоего тролля, монеты и захваченные территории. Гостевой прогресс остаётся только в этом браузере.
+        </p>
+        <div class="auth-panel">
+          <p id="authStatus" class="online-status" role="status">
+            Подключаю игрока…
           </p>
-
-          <div class="auth-panel">
-            <p id="authStatus" class="online-status" role="status">
-              Подключаю игрока…
-            </p>
-
-            <div class="profile-settings">
-              <h2>Герой и цвет</h2>
-              <label class="field-label" for="playerNicknameInput">Никнейм героя</label>
-              <input id="playerNicknameInput" class="auth-input" type="text"
-                     autocomplete="nickname" minlength="2" maxlength="24" required
-                     placeholder="Например, Путешественник">
-              <span id="territoryColorLabel" class="field-label">Цвет твоей территории</span>
-              <input id="territoryColorInput" type="hidden" value="#35ddb0">
-              <div id="territoryColorPalette" class="territory-palette" role="radiogroup"
-                   aria-labelledby="territoryColorLabel">
-                <label class="territory-color-option">
-                  <input type="radio" name="territoryColorChoice" value="#35ddb0">
-                  <span class="territory-color-swatch" style="--territory-color: #35ddb0"></span>
-                  <span class="territory-color-name">Бирюзовый</span>
-                </label>
-                <label class="territory-color-option">
-                  <input type="radio" name="territoryColorChoice" value="#4f8dff">
-                  <span class="territory-color-swatch" style="--territory-color: #4f8dff"></span>
-                  <span class="territory-color-name">Синий</span>
-                </label>
-                <label class="territory-color-option">
-                  <input type="radio" name="territoryColorChoice" value="#ef6262">
-                  <span class="territory-color-swatch" style="--territory-color: #ef6262"></span>
-                  <span class="territory-color-name">Красный</span>
-                </label>
-                <label class="territory-color-option">
-                  <input type="radio" name="territoryColorChoice" value="#b66cff">
-                  <span class="territory-color-swatch" style="--territory-color: #b66cff"></span>
-                  <span class="territory-color-name">Фиолетовый</span>
-                </label>
-                <label class="territory-color-option">
-                  <input type="radio" name="territoryColorChoice" value="#f5a623">
-                  <span class="territory-color-swatch" style="--territory-color: #f5a623"></span>
-                  <span class="territory-color-name">Оранжевый</span>
-                </label>
-                <label class="territory-color-option">
-                  <input type="radio" name="territoryColorChoice" value="#f1d34e">
-                  <span class="territory-color-swatch" style="--territory-color: #f1d34e"></span>
-                  <span class="territory-color-name">Жёлтый</span>
-                </label>
-                <label class="territory-color-option">
-                  <input type="radio" name="territoryColorChoice" value="#ff6fb1">
-                  <span class="territory-color-swatch" style="--territory-color: #ff6fb1"></span>
-                  <span class="territory-color-name">Розовый</span>
-                </label>
-              </div>
-              <button id="saveProfileButton" class="secondary-button wide-button" type="button">
-                Сохранить героя
-              </button>
-              <p class="profile-settings-note">Цвет заливает твои захваты на карте.</p>
+          <div class="profile-settings">
+            <h2>Настройки игрока</h2>
+            <label class="field-label" for="playerNicknameInput">Желаемый никнейм</label>
+            <input id="playerNicknameInput" class="auth-input" type="text"
+                   autocomplete="nickname" minlength="2" maxlength="24" required
+                   placeholder="Например, Путешественник">
+            <span id="territoryColorLabel" class="field-label">Цвет территории</span>
+            <input id="territoryColorInput" type="hidden" value="#35ddb0">
+            <div id="territoryColorPalette" class="territory-palette" role="radiogroup"
+                 aria-labelledby="territoryColorLabel">
+              <label class="territory-color-option">
+                <input type="radio" name="territoryColorChoice" value="#35ddb0">
+                <span class="territory-color-swatch" style="--territory-color: #35ddb0"></span>
+                <span class="territory-color-name">Бирюзовый</span>
+              </label>
+              <label class="territory-color-option">
+                <input type="radio" name="territoryColorChoice" value="#4f8dff">
+                <span class="territory-color-swatch" style="--territory-color: #4f8dff"></span>
+                <span class="territory-color-name">Синий</span>
+              </label>
+              <label class="territory-color-option">
+                <input type="radio" name="territoryColorChoice" value="#ef6262">
+                <span class="territory-color-swatch" style="--territory-color: #ef6262"></span>
+                <span class="territory-color-name">Красный</span>
+              </label>
+              <label class="territory-color-option">
+                <input type="radio" name="territoryColorChoice" value="#b66cff">
+                <span class="territory-color-swatch" style="--territory-color: #b66cff"></span>
+                <span class="territory-color-name">Фиолетовый</span>
+              </label>
+              <label class="territory-color-option">
+                <input type="radio" name="territoryColorChoice" value="#f5a623">
+                <span class="territory-color-swatch" style="--territory-color: #f5a623"></span>
+                <span class="territory-color-name">Оранжевый</span>
+              </label>
+              <label class="territory-color-option">
+                <input type="radio" name="territoryColorChoice" value="#f1d34e">
+                <span class="territory-color-swatch" style="--territory-color: #f1d34e"></span>
+                <span class="territory-color-name">Жёлтый</span>
+              </label>
+              <label class="territory-color-option">
+                <input type="radio" name="territoryColorChoice" value="#ff6fb1">
+                <span class="territory-color-swatch" style="--territory-color: #ff6fb1"></span>
+                <span class="territory-color-name">Розовый</span>
+              </label>
             </div>
-
-            <div id="authFields">
-              <div id="authModeToggle" role="group" aria-label="Режим аккаунта">
-                <button id="registerModeButton" class="secondary-button" type="button"
-                        aria-pressed="false">
-                  Создать аккаунт
-                </button>
-                <button id="loginModeButton" class="primary-button" type="button"
-                        aria-pressed="true">
-                  Войти
-                </button>
-              </div>
-              <label class="field-label" for="authEmail">Электронная почта</label>
-              <input id="authEmail" class="auth-input" type="email" autocomplete="email"
-                     placeholder="name@example.com" required>
-              <label class="field-label" for="authPassword">Пароль</label>
-              <input id="authPassword" class="auth-input" type="password"
-                     autocomplete="current-password" placeholder="Пароль аккаунта" required>
-              <button id="registerAccountButton" class="primary-button wide-button" type="button" hidden>
-                Создать аккаунт
-              </button>
-              <button id="loginAccountButton" class="primary-button wide-button" type="button">
-                Войти в аккаунт
-              </button>
-            </div>
-            <button id="logoutAccountButton" class="secondary-button wide-button"
-                    type="button" hidden>
-              Выйти из аккаунта
+            <button id="saveProfileButton" class="secondary-button wide-button" type="button">
+              Сохранить настройки
             </button>
-            <button id="continueGuestButton" class="text-button wide-button" type="button" hidden>
-              Играть гостем
+            <p class="profile-settings-note">Цвет будет применяться к твоим захватам на карте.</p>
+          </div>
+          <div id="authFields">
+            <label class="field-label" for="authEmail">Электронная почта</label>
+            <input id="authEmail" class="auth-input" type="email" autocomplete="email"
+                   placeholder="name@example.com" required>
+            <label class="field-label" for="authPassword">Пароль</label>
+            <input id="authPassword" class="auth-input" type="password"
+                   autocomplete="new-password" minlength="12"
+                   placeholder="Не менее 12 символов" required>
+            <button id="registerAccountButton" class="primary-button wide-button" type="button">
+              Создать аккаунт
+            </button>
+            <button id="loginAccountButton" class="secondary-button wide-button" type="button">
+              Войти в существующий аккаунт
             </button>
           </div>
-
-          <p class="auth-note">
-            Регистрация сохранит текущего гостя вместе с его территориями.
-            Гостевой режим — без почты и пароля.
-          </p>
+          <button id="logoutAccountButton" class="secondary-button wide-button"
+                  type="button" hidden>
+            Выйти из аккаунта
+          </button>
+          <button id="continueGuestButton" class="text-button wide-button" type="button" hidden>
+            Продолжить как гость
+          </button>
         </div>
+        <p class="auth-note">
+          Создание аккаунта сохранит текущего игрока, монеты и территории. Гостевой режим доступен без аккаунта, но прогресс хранится только на этом устройстве.
+        </p>
       </div>
     </section>
 
     <!-- Главное меню -->
-    <section id="homeScreen" class="screen tp-web-stage">
-      <div class="tp-fx" aria-hidden="true"></div>
-      <div class="hero tp-stage">
+    <section id="homeScreen" class="screen">
+      <div class="hero">
         <div class="hero-copy">
-          <p class="eyebrow">Иваново · глава 1</p>
+          <p class="eyebrow">Исследуй город. Создавай легенды.</p>
           <h1>Твоя территория<br>начинается здесь</h1>
           <p class="hero-text">
-            Обойди кварталы, замкни маршрут — и город станет твоим.
-            Дальше тролль, броня и монеты за каждый отбитый метр.
+            Исследуй улицы, захватывай территории и создай собственного
+            тролля-путешественника.
           </p>
-          <button class="primary-button hero-cta" data-screen="map" type="button">
+          <button class="primary-button" data-screen="map">
             Открыть карту <span aria-hidden="true">→</span>
           </button>
         </div>
@@ -201,63 +148,52 @@
           <div class="emblem-ring"></div>
           <div class="emblem-troll">♟</div>
           <div class="emblem-label">TROLL EXPLORER</div>
-          <div class="emblem-sfx">ドン!</div>
         </div>
       </div>
 
       <div class="feature-grid">
-        <button class="feature-card" data-screen="map" type="button">
-          <span class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>
-          </span>
+        <button class="feature-card" data-screen="map">
+          <span class="feature-icon">⌖</span>
           <span class="feature-title">Карта</span>
           <span class="feature-description">
-            Пройди по улицам и замкни контур — территория внутри станет твоей.
+            Прогуляйся по городу и замкни маршрут, чтобы захватить территорию.
           </span>
-          <span class="feature-link">К карте →</span>
+          <span class="feature-link">Перейти к карте →</span>
         </button>
 
-        <button class="feature-card" data-screen="character" type="button">
-          <span class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.3 3 7.7 7 9 4-1.3 7-4.7 7-9V6l-7-3Z"/><path d="M9 12h6"/><path d="M12 9v6"/></svg>
-          </span>
+        <button class="feature-card" data-screen="character">
+          <span class="feature-icon">♜</span>
           <span class="feature-title">Персонаж</span>
           <span class="feature-description">
-            Шлем, броня, оружие, кожа и причёска — собери своего тролля.
+            Подбери троллю шлем, броню, цвет кожи и причёску.
           </span>
-          <span class="feature-link">Собрать тролля →</span>
+          <span class="feature-link">Настроить тролля →</span>
         </button>
 
-        <button class="feature-card" data-screen="shop" type="button">
-          <span class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M4 8h16l-1.4 12H5.4L4 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
-          </span>
+        <button class="feature-card" data-screen="shop">
+          <span class="feature-icon">✦</span>
           <span class="feature-title">Магазин</span>
           <span class="feature-description">
-            Косметика за монеты: от кожаного шлема до маски они и катаны.
+            Открывай косметические предметы и собирай свой образ.
           </span>
-          <span class="feature-link">В магазин →</span>
+          <span class="feature-link">Открыть магазин →</span>
         </button>
       </div>
 
       <div class="home-note">
         <span class="status-dot"></span>
-        Прогресс и настройки сохраняются в этом браузере.
+        Игровой прогресс и настройки сохраняются в этом браузере.
       </div>
-
-      <p class="to-be-continued">Продолжение следует…</p>
     </section>
-<!-- Карта -->
-    <section id="mapScreen" class="screen tp-web-stage">
-      <div class="tp-fx" aria-hidden="true"></div>
+
+    <!-- Карта -->
+    <section id="mapScreen" class="screen">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">Панель 02 · территория</p>
-          <h1>Карта округа</h1>
+          <p class="eyebrow">Исследование города</p>
+          <h1>Карта территории</h1>
         </div>
-        <button class="secondary-button back-button" data-screen="home" type="button">
-          <span aria-hidden="true">←</span> Главное меню
-        </button>
+        <button class="secondary-button" data-screen="home">← Главное меню</button>
       </div>
 
       <div class="map-layout">
@@ -265,16 +201,15 @@
           <div class="map-toolbar">
             <div class="map-status">
               <span id="gpsDot" class="status-dot"></span>
-              <span id="gpsStatus">Карта готова. GPS работает на localhost или HTTPS.</span>
+              <span id="gpsStatus">Карта готова. Для GPS нужен localhost или HTTPS.</span>
             </div>
 
             <div class="map-actions">
-              <button id="locateButton" class="icon-button" type="button" title="Моё местоположение"
-                      aria-label="Моё местоположение">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3.4"/><path d="M12 18.6V22"/><path d="M2 12h3.4"/><path d="M18.6 12H22"/><path d="M5.6 5.6l2.4 2.4"/><path d="M16 16l2.4 2.4"/><path d="M18.4 5.6 16 8"/><path d="M8 16l-2.4 2.4"/></svg>
+              <button id="locateButton" class="icon-button" title="Моё местоположение">
+                ⌖
               </button>
-              <button id="landmarksButton" class="secondary-button" type="button">
-                Найти важные места
+              <button id="landmarksButton" class="secondary-button">
+                Найти достопримечательности
               </button>
             </div>
           </div>
@@ -287,15 +222,15 @@
           <div class="map-legend">
             <span><i class="legend-dot own"></i> Моя территория</span>
             <span><i class="legend-dot route"></i> Маршрут</span>
-            <span><i class="legend-dot boundary"></i> Граница округа</span>
+            <span><i class="legend-dot boundary"></i> Граница городского округа</span>
             <span><i class="legend-dot landmark"></i> Важные места</span>
           </div>
         </div>
 
         <aside class="side-panel">
           <div class="player-card">
-            <div class="avatar-small" aria-hidden="true">T</div>
-            <div class="player-id">
+            <div class="avatar-small">T</div>
+            <div>
               <strong id="playerNickname">Путешественник</strong>
               <small>Уровень 1</small>
             </div>
@@ -304,18 +239,22 @@
 
           <div class="stats-grid">
             <div class="stat-card">
+              <span class="stat-icon">▧</span>
               <small>Моя площадь</small>
               <strong id="areaValue">0 м²</strong>
             </div>
             <div class="stat-card">
+              <span class="stat-icon">⌁</span>
               <small>Пройдено</small>
               <strong id="distanceValue">0 м</strong>
             </div>
             <div class="stat-card">
+              <span class="stat-icon">◆</span>
               <small>Захваты</small>
               <strong id="captureValue">0</strong>
             </div>
             <div class="stat-card">
+              <span class="stat-icon">⚑</span>
               <small>Игровая зона</small>
               <strong id="percentValue">0%</strong>
             </div>
@@ -324,17 +263,17 @@
           <div class="panel-card route-card">
             <div class="card-title-row">
               <div>
-                <span class="card-kicker">Игровой режим</span>
+                <span class="card-kicker">ИГРОВОЙ РЕЖИМ</span>
                 <h2>Захват территории</h2>
               </div>
               <span id="routeBadge" class="ready-pill">ГОТОВ</span>
             </div>
 
             <p class="muted">
-              Играй внутри городского округа Иваново: начни маршрут и замкни контур
-              у точки старта. Перед захватом граница выпрямляется.
-              Если контур заходит на чужую территорию, ты забираешь только часть
-              внутри своего контура — остаток остаётся прежнему владельцу.
+              Играй в пределах городского округа Иваново: начни маршрут и замкни контур рядом с точкой старта.
+              Перед захватом граница упрощается до чётких прямых отрезков.
+              Если контур пересекает чужую территорию, ты забираешь только часть внутри
+              своего контура; остаток остаётся прежнему владельцу.
             </p>
 
             <div class="progress-track">
@@ -345,23 +284,23 @@
               <span>Минимум 1 000 м² новой территории</span>
             </div>
 
-            <button id="startRouteButton" class="primary-button wide-button" type="button">
-              <span aria-hidden="true">▶</span> Начать маршрут
+            <button id="startRouteButton" class="primary-button wide-button">
+              ▶ Начать маршрут
             </button>
-            <button id="finishRouteButton" class="secondary-button wide-button" type="button" disabled>
+            <button id="finishRouteButton" class="secondary-button wide-button" disabled>
               Завершить и захватить
             </button>
-            <button id="cancelRouteButton" class="text-button wide-button" type="button" disabled>
+            <button id="cancelRouteButton" class="text-button" disabled>
               Отменить маршрут
             </button>
 
             <div class="formula-note">
-              Награда: <b>1 монета за каждые 1 000 м²</b> новой территории.
-              Монеты тратятся на косметику в магазине.
+              Награда: <b>1 монета за каждые 1 000 м² новой территории.</b>
+              Покупай косметику в магазине за заработанные монеты.
             </div>
 
             <div class="online-card">
-              <span class="card-kicker">Общий мир</span>
+              <span class="card-kicker">ОБЩИЙ МИР</span>
               <p id="onlineStatus" class="online-status" role="status">
                 Онлайн-карта не настроена.
               </p>
@@ -370,14 +309,15 @@
                 <span>
                   <strong>Публиковать мои захваты</strong>
                   <small>
-                    Точные границы и тег игрока увидят все. С публикацией можно
-                    откусывать куски чужих территорий. Новые захваты легко
-                    отключить, старые — удалить кнопкой ниже.
+                    Точные границы и тег игрока станут видны всем. Включи публикацию,
+                    чтобы захватывать части чужих территорий. Новые публикации можно отключить,
+                    старые — удалить ниже.
                   </small>
                 </span>
               </label>
               <p class="muted small-note">
-                Личный прогресс живёт в этом браузере. Публикация включается отдельно.
+                Личный игровой прогресс сохраняется в этом браузере.
+                Публикация новых захватов включается отдельно.
               </p>
               <button id="refreshOnlineButton" class="secondary-button wide-button" type="button">
                 Обновить чужие территории
@@ -389,47 +329,45 @@
           </div>
 
           <div class="panel-card landmarks-card">
-            <span class="card-kicker">Рядом</span>
+            <span class="card-kicker">РЯДОМ</span>
             <h2>Важные места</h2>
             <div id="landmarkList" class="landmark-list">
-              <p class="muted">Нажми «Найти важные места» на карте.</p>
+              <p class="muted">Нажми «Найти достопримечательности» на карте.</p>
             </div>
           </div>
         </aside>
       </div>
     </section>
-<!-- Персонаж -->
-    <section id="characterScreen" class="screen tp-web-stage">
-      <div class="tp-fx" aria-hidden="true"></div>
+
+    <!-- Персонаж -->
+    <section id="characterScreen" class="screen">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">Панель 03 · герой</p>
-          <h1>Тролль-путешественник</h1>
+          <p class="eyebrow">Твой спутник</p>
+          <h1>Персонаж-тролль</h1>
         </div>
-        <button class="secondary-button back-button" data-screen="home" type="button">
-          <span aria-hidden="true">←</span> Главное меню
-        </button>
+        <button class="secondary-button" data-screen="home">← Главное меню</button>
       </div>
 
       <div class="character-layout">
         <div class="character-preview panel-card">
           <div class="preview-heading">
             <div>
-              <span class="card-kicker">3D-модель</span>
-              <h2>Собранный герой</h2>
+              <span class="card-kicker">3D-ПЕРСОНАЖ</span>
+              <h2>Тролль-путешественник</h2>
             </div>
             <span class="demo-pill">ПРОСМОТР</span>
           </div>
 
           <div id="trollStage" class="troll-stage">
-            <div class="stage-glow" aria-hidden="true"></div>
+            <div class="stage-glow"></div>
             <div id="trollCanvas" class="troll-canvas"></div>
             <div class="stage-caption">ПЕРЕТАЩИ, ЧТОБЫ ПОВЕРНУТЬ</div>
           </div>
         </div>
 
         <div class="character-controls panel-card">
-          <span class="card-kicker">Внешность</span>
+          <span class="card-kicker">ВНЕШНОСТЬ</span>
           <h2>Настрой своего тролля</h2>
 
           <label class="field-label" for="helmetSelect">Шлем</label>
@@ -455,34 +393,31 @@
             <option value="red">Рыжие</option>
           </select>
 
-          <button class="primary-button wide-button" data-screen="shop" type="button">
-            В магазин косметики
+          <button class="primary-button wide-button" data-screen="shop">
+            Открыть магазин косметики
           </button>
           <p class="muted small-note">
-            Тяни модель мышью или пальцем, чтобы рассмотреть со всех сторон.
+            Перетаскивай модель мышью или пальцем, чтобы вращать её.
           </p>
         </div>
       </div>
     </section>
 
     <!-- Магазин -->
-    <section id="shopScreen" class="screen tp-web-stage">
-      <div class="tp-fx" aria-hidden="true"></div>
+    <section id="shopScreen" class="screen">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">Панель 04 · барахолка</p>
+          <p class="eyebrow">Косметика для героя</p>
           <h1>Магазин</h1>
         </div>
-        <button class="secondary-button back-button" data-screen="home" type="button">
-          <span aria-hidden="true">←</span> Главное меню
-        </button>
+        <button class="secondary-button" data-screen="home">← Главное меню</button>
       </div>
 
       <div class="shop-banner">
-        <div class="shop-banner-copy">
-          <span class="card-kicker">Зарабатывай и трать</span>
+        <div>
+          <span class="card-kicker">ЗАРАБАТЫВАЙ И ТРАТЬ</span>
           <h2>Монеты за новые территории</h2>
-          <p>1 монета за каждые 1 000 м². Шлемы, броня и оружие — только косметика.</p>
+          <p>1 монета за каждые 1 000 м². Шлемы, броня и оружие — косметические предметы.</p>
         </div>
         <div class="shop-balance"><span id="shopBalance">50</span><small>монет</small></div>
       </div>

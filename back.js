@@ -2023,36 +2023,12 @@ async function initializeOnline() {
   const deleteButton = document.getElementById("deleteOnlineTerritoriesButton");
   const registerButton = document.getElementById("registerAccountButton");
   const loginButton = document.getElementById("loginAccountButton");
-  const registerModeButton = document.getElementById("registerModeButton");
-  const loginModeButton = document.getElementById("loginModeButton");
-  const passwordInput = document.getElementById("authPassword");
   const logoutButton = document.getElementById("logoutAccountButton");
   const continueGuestButton = document.getElementById("continueGuestButton");
   const saveProfileButton = document.getElementById("saveProfileButton");
   const territoryColorInput = document.getElementById("territoryColorInput");
   const territoryColorPalette = document.getElementById("territoryColorPalette");
 
-  const setAuthMode = mode => {
-    const registering = mode === "register";
-    passwordInput.autocomplete = registering ? "new-password" : "current-password";
-    passwordInput.placeholder = registering
-      ? "Не менее 12 символов"
-      : "Пароль аккаунта";
-    if (registering) passwordInput.minLength = 12;
-    else passwordInput.removeAttribute("minlength");
-    registerButton.hidden = !registering;
-    loginButton.hidden = registering;
-    registerModeButton.classList.toggle("primary-button", registering);
-    registerModeButton.classList.toggle("secondary-button", !registering);
-    loginModeButton.classList.toggle("primary-button", !registering);
-    loginModeButton.classList.toggle("secondary-button", registering);
-    registerModeButton.setAttribute("aria-pressed", String(registering));
-    loginModeButton.setAttribute("aria-pressed", String(!registering));
-  };
-
-  setAuthMode("login");
-  registerModeButton.addEventListener("click", () => setAuthMode("register"));
-  loginModeButton.addEventListener("click", () => setAuthMode("login"));
   registerButton.addEventListener("click", createPlayerAccount);
   loginButton.addEventListener("click", loginPlayerAccount);
   logoutButton.addEventListener("click", logoutPlayerAccount);
