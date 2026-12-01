@@ -141,17 +141,26 @@
             </div>
 
             <div id="authFields">
+              <div id="authModeToggle" role="group" aria-label="Режим аккаунта">
+                <button id="registerModeButton" class="secondary-button" type="button"
+                        aria-pressed="false">
+                  Создать аккаунт
+                </button>
+                <button id="loginModeButton" class="primary-button" type="button"
+                        aria-pressed="true">
+                  Войти
+                </button>
+              </div>
               <label class="field-label" for="authEmail">Электронная почта</label>
               <input id="authEmail" class="auth-input" type="email" autocomplete="email"
                      placeholder="name@example.com" required>
               <label class="field-label" for="authPassword">Пароль</label>
               <input id="authPassword" class="auth-input" type="password"
-                     autocomplete="new-password" minlength="12"
-                     placeholder="Не менее 12 символов" required>
-              <button id="registerAccountButton" class="primary-button wide-button" type="button">
+                     autocomplete="current-password" placeholder="Пароль аккаунта" required>
+              <button id="registerAccountButton" class="primary-button wide-button" type="button" hidden>
                 Создать аккаунт
               </button>
-              <button id="loginAccountButton" class="secondary-button wide-button" type="button">
+              <button id="loginAccountButton" class="primary-button wide-button" type="button">
                 Войти в аккаунт
               </button>
             </div>

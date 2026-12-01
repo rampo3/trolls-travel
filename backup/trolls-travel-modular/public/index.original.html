@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0e0b">
+  <link rel="icon" type="image/png" sizes="192x192" href="troll-icon-192.png">
+  <link rel="apple-touch-icon" href="troll-icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>TrollsTravel — территория троллей</title>
+
+  <link rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H"
+        crossorigin="anonymous">
+  <link rel="stylesheet" href="css.css">
+</head>
+<body class="auth-landing">
+  <header class="topbar">
+    <a class="brand" href="#" data-screen="home" aria-label="На главный экран">
+      <span class="brand-mark">T</span>
+      <span>Trolls<span class="brand-accent">Travel</span></span>
+    </a>
+
+    <nav class="topnav" aria-label="Главное меню">
+      <button class="nav-button active" data-screen="home">Главная</button>
+      <button class="nav-button" data-screen="map">Карта</button>
+      <button class="nav-button" data-screen="character">Персонаж</button>
+      <button class="nav-button" data-screen="shop">Магазин</button>
+      <button id="accountNavButton" class="nav-button" data-screen="auth" hidden>Войти</button>
+    </nav>
+
+    <div class="wallet" title="Монеты начисляются за новую территорию и тратятся на косметику">
+      <span aria-hidden="true">◉</span>
+      <span id="walletValue">∞</span>
+      <small>монет</small>
+    </div>
+  </header>
+
+  <main>
+    <section id="authScreen" class="screen auth-screen active">
+      <div class="auth-card">
+        <p class="eyebrow">TROLLS TRAVEL</p>
+        <h1>Добро пожаловать</h1>
+        <p class="muted">
+          Войди в аккаунт или создай его, чтобы сохранить своего игрока и опубликованные территории.
+        </p>
+        <div class="auth-panel">
+          <p id="authStatus" class="online-status" role="status">
+            Подключаю игрока…
+          </p>
+          <div class="profile-settings">
+            <h2>Настройки игрока</h2>
+            <label class="field-label" for="playerNicknameInput">Желаемый никнейм</label>
+            <input id="playerNicknameInput" class="auth-input" type="text"
+                   autocomplete="nickname" minlength="2" maxlength="24" required
+                   placeholder="Например, Путешественник">
+            <span id="territoryColorLabel" class="field-label">Цвет территории</span>
+            <input id="territoryColorInput" type="hidden" value="#35ddb0">
+            <div id="territoryColorPalette" class="territory-palette" role="radiogroup"
+                 aria-labelledby="territoryColorLabel">
+              <label class="territory-color-option">
+                <input type="radio" name="territoryColorChoice" value="#35ddb0">
+                <span class="territory-color-swatch" style="--territory-color: #35ddb0"></span>
+                <span class="territory-color-name">Бирюзовый</span>
+              </label>
+              <label class="territory-color-option">
+                <input type="radio" name="territoryColorChoice" value="#4f8dff">
+                <span class="territory-color-swatch" style="--territory-color: #4f8dff"></span>
+                <span class="territory-color-name">Синий</span>
+              </label>
+              <label class="territory-color-option">
+                <input type="radio" name="territoryColorChoice" value="#ef6262">
+                <span class="territory-color-swatch" style="--territory-color: #ef6262"></span>
+                <span class="territory-color-name">Красный</span>
+              </label>
+              <label class="territory-color-option">
+                <input type="radio" name="territoryColorChoice" value="#b66cff">
+                <span class="territory-color-swatch" style="--territory-color: #b66cff"></span>
+                <span class="territory-color-name">Фиолетовый</span>
+              </label>
+              <label class="territory-color-option">
+                <input type="radio" name="territoryColorChoice" value="#f5a623">
+                <span class="territory-color-swatch" style="--territory-color: #f5a623"></span>
+                <span class="territory-color-name">Оранжевый</span>
+              </label>
+              <label class="territory-color-option">
+                <input type="radio" name="territoryColorChoice" value="#f1d34e">
+                <span class="territory-color-swatch" style="--territory-color: #f1d34e"></span>
+                <span class="territory-color-name">Жёлтый</span>
+              </label>
+              <label class="territory-color-option">
+                <input type="radio" name="territoryColorChoice" value="#ff6fb1">
+                <span class="territory-color-swatch" style="--territory-color: #ff6fb1"></span>
+                <span class="territory-color-name">Розовый</span>
+              </label>
+            </div>
+            <button id="saveProfileButton" class="secondary-button wide-button" type="button">
+              Сохранить настройки
+            </button>
+            <p class="profile-settings-note">Цвет будет применяться к твоим захватам на карте.</p>
+          </div>
+          <div id="authFields">
+            <label class="field-label" for="authEmail">Электронная почта</label>
+            <input id="authEmail" class="auth-input" type="email" autocomplete="email"
+                   placeholder="name@example.com" required>
+            <label class="field-label" for="authPassword">Пароль</label>
+            <input id="authPassword" class="auth-input" type="password"
+                   autocomplete="new-password" minlength="12"
+                   placeholder="Не менее 12 символов" required>
+            <button id="registerAccountButton" class="primary-button wide-button" type="button">
+              Создать аккаунт
+            </button>
+            <button id="loginAccountButton" class="secondary-button wide-button" type="button">
+              Войти в существующий аккаунт
+            </button>
+          </div>
+          <button id="logoutAccountButton" class="secondary-button wide-button"
+                  type="button" hidden>
+            Выйти из аккаунта
+          </button>
+          <button id="continueGuestButton" class="text-button wide-button" type="button" hidden>
+            Продолжить как гость
+          </button>
+        </div>
+        <p class="auth-note">
+          Регистрация сохранит текущего анонимного игрока. Гостевой режим доступен без аккаунта.
+        </p>
+      </div>
+    </section>
+
+    <!-- Главное меню -->
+    <section id="homeScreen" class="screen">
+      <div class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Исследуй город. Создавай легенды.</p>
+          <h1>Твоя территория<br>начинается здесь</h1>
+          <p class="hero-text">
+            Исследуй улицы, захватывай территории и создай собственного
+            тролля-путешественника.
+          </p>
+          <button class="primary-button" data-screen="map">
+            Открыть карту <span aria-hidden="true">→</span>
+          </button>
+        </div>
+
+        <div class="hero-emblem" aria-hidden="true">
+          <div class="emblem-ring"></div>
+          <div class="emblem-troll">♟</div>
+          <div class="emblem-label">TROLL EXPLORER</div>
+        </div>
+      </div>
+
+      <div class="feature-grid">
+        <button class="feature-card" data-screen="map">
+          <span class="feature-icon">⌖</span>
+          <span class="feature-title">Карта</span>
+          <span class="feature-description">
+            Прогуляйся по городу и замкни маршрут, чтобы захватить территорию.
+          </span>
+          <span class="feature-link">Перейти к карте →</span>
+        </button>
+
+        <button class="feature-card" data-screen="character">
+          <span class="feature-icon">♜</span>
+          <span class="feature-title">Персонаж</span>
+          <span class="feature-description">
+            Подбери троллю шлем, броню, цвет кожи и причёску.
+          </span>
+          <span class="feature-link">Настроить тролля →</span>
+        </button>
+
+        <button class="feature-card" data-screen="shop">
+          <span class="feature-icon">✦</span>
+          <span class="feature-title">Магазин</span>
+          <span class="feature-description">
+            Открывай косметические предметы и собирай свой образ.
+          </span>
+          <span class="feature-link">Открыть магазин →</span>
+        </button>
+      </div>
+
+      <div class="home-note">
+        <span class="status-dot"></span>
+        Игровой прогресс и настройки сохраняются в этом браузере.
+      </div>
+    </section>
+
+    <!-- Карта -->
+    <section id="mapScreen" class="screen">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Исследование города</p>
+          <h1>Карта территории</h1>
+        </div>
+        <button class="secondary-button" data-screen="home">← Главное меню</button>
+      </div>
+
+      <div class="map-layout">
+        <div class="map-card">
+          <div class="map-toolbar">
+            <div class="map-status">
+              <span id="gpsDot" class="status-dot"></span>
+              <span id="gpsStatus">Карта готова. Для GPS нужен localhost или HTTPS.</span>
+            </div>
+
+            <div class="map-actions">
+              <button id="locateButton" class="icon-button" title="Моё местоположение">
+                ⌖
+              </button>
+              <button id="landmarksButton" class="secondary-button">
+                Найти достопримечательности
+              </button>
+            </div>
+          </div>
+
+          <div class="map-stage">
+            <div id="mapCanvas" aria-label="Карта города"></div>
+            <div class="map-badge">OPENSTREETMAP</div>
+          </div>
+
+          <div class="map-legend">
+            <span><i class="legend-dot own"></i> Моя территория</span>
+            <span><i class="legend-dot route"></i> Маршрут</span>
+            <span><i class="legend-dot boundary"></i> Граница городского округа</span>
+            <span><i class="legend-dot landmark"></i> Важные места</span>
+          </div>
+        </div>
+
+        <aside class="side-panel">
+          <div class="player-card">
+            <div class="avatar-small">T</div>
+            <div>
+              <strong id="playerNickname">Путешественник</strong>
+              <small>Уровень 1</small>
+            </div>
+            <span class="demo-pill">DEMO</span>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-card">
+              <span class="stat-icon">▧</span>
+              <small>Моя площадь</small>
+              <strong id="areaValue">0 м²</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-icon">⌁</span>
+              <small>Пройдено</small>
+              <strong id="distanceValue">0 м</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-icon">◆</span>
+              <small>Захваты</small>
+              <strong id="captureValue">0</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-icon">⚑</span>
+              <small>Игровая зона</small>
+              <strong id="percentValue">0%</strong>
+            </div>
+          </div>
+
+          <div class="panel-card route-card">
+            <div class="card-title-row">
+              <div>
+                <span class="card-kicker">ИГРОВОЙ РЕЖИМ</span>
+                <h2>Захват территории</h2>
+              </div>
+              <span id="routeBadge" class="ready-pill">ГОТОВ</span>
+            </div>
+
+            <p class="muted">
+              Играй в пределах городского округа Иваново: начни маршрут и замкни контур рядом с точкой старта.
+              Перед захватом граница упрощается до чётких прямых отрезков.
+              Если контур пересекает чужую территорию, ты забираешь только часть внутри
+              своего контура; остаток остаётся прежнему владельцу.
+            </p>
+
+            <div class="progress-track">
+              <div id="progressFill" class="progress-fill"></div>
+            </div>
+            <div class="progress-label">
+              <span id="progressText">0% игровой зоны</span>
+              <span>Минимум 1 000 м² новой территории</span>
+            </div>
+
+            <button id="startRouteButton" class="primary-button wide-button">
+              ▶ Начать маршрут
+            </button>
+            <button id="finishRouteButton" class="secondary-button wide-button" disabled>
+              Завершить и захватить
+            </button>
+            <button id="cancelRouteButton" class="text-button" disabled>
+              Отменить маршрут
+            </button>
+
+            <div class="formula-note">
+              Награда: <b>1 монета за каждые 1 000 м² новой территории.</b>
+              Покупай косметику в магазине за заработанные монеты.
+            </div>
+
+            <div class="online-card">
+              <span class="card-kicker">ОБЩИЙ МИР</span>
+              <p id="onlineStatus" class="online-status" role="status">
+                Онлайн-карта не настроена.
+              </p>
+              <label class="online-consent" for="shareTerritoriesToggle">
+                <input id="shareTerritoriesToggle" type="checkbox">
+                <span>
+                  <strong>Публиковать мои захваты</strong>
+                  <small>
+                    Точные границы и тег игрока станут видны всем. Включи публикацию,
+                    чтобы захватывать части чужих территорий. Новые публикации можно отключить,
+                    старые — удалить ниже.
+                  </small>
+                </span>
+              </label>
+              <p class="muted small-note">
+                Личный игровой прогресс сохраняется в этом браузере.
+                Публикация новых захватов включается отдельно.
+              </p>
+              <button id="refreshOnlineButton" class="secondary-button wide-button" type="button">
+                Обновить чужие территории
+              </button>
+              <button id="deleteOnlineTerritoriesButton" class="text-button wide-button" type="button">
+                Удалить мои опубликованные территории
+              </button>
+            </div>
+          </div>
+
+          <div class="panel-card landmarks-card">
+            <span class="card-kicker">РЯДОМ</span>
+            <h2>Важные места</h2>
+            <div id="landmarkList" class="landmark-list">
+              <p class="muted">Нажми «Найти достопримечательности» на карте.</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Персонаж -->
+    <section id="characterScreen" class="screen">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Твой спутник</p>
+          <h1>Персонаж-тролль</h1>
+        </div>
+        <button class="secondary-button" data-screen="home">← Главное меню</button>
+      </div>
+
+      <div class="character-layout">
+        <div class="character-preview panel-card">
+          <div class="preview-heading">
+            <div>
+              <span class="card-kicker">3D-ПЕРСОНАЖ</span>
+              <h2>Тролль-путешественник</h2>
+            </div>
+            <span class="demo-pill">ПРОСМОТР</span>
+          </div>
+
+          <div id="trollStage" class="troll-stage">
+            <div class="stage-glow"></div>
+            <div id="trollCanvas" class="troll-canvas"></div>
+            <div class="stage-caption">ПЕРЕТАЩИ, ЧТОБЫ ПОВЕРНУТЬ</div>
+          </div>
+        </div>
+
+        <div class="character-controls panel-card">
+          <span class="card-kicker">ВНЕШНОСТЬ</span>
+          <h2>Настрой своего тролля</h2>
+
+          <label class="field-label" for="helmetSelect">Шлем</label>
+          <select id="helmetSelect" class="select-control"></select>
+
+          <label class="field-label" for="armorSelect">Броня</label>
+          <select id="armorSelect" class="select-control"></select>
+
+          <label class="field-label" for="weaponSelect">Оружие</label>
+          <select id="weaponSelect" class="select-control"></select>
+
+          <label class="field-label" for="skinSelect">Цвет кожи</label>
+          <select id="skinSelect" class="select-control">
+            <option value="moss">Мшисто-зелёный</option>
+            <option value="stone">Серо-каменный</option>
+            <option value="olive">Оливковый</option>
+          </select>
+
+          <label class="field-label" for="hairSelect">Волосы</label>
+          <select id="hairSelect" class="select-control">
+            <option value="dark">Тёмные</option>
+            <option value="gray">Седые</option>
+            <option value="red">Рыжие</option>
+          </select>
+
+          <button class="primary-button wide-button" data-screen="shop">
+            Открыть магазин косметики
+          </button>
+          <p class="muted small-note">
+            Перетаскивай модель мышью или пальцем, чтобы вращать её.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Магазин -->
+    <section id="shopScreen" class="screen">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Косметика для героя</p>
+          <h1>Магазин</h1>
+        </div>
+        <button class="secondary-button" data-screen="home">← Главное меню</button>
+      </div>
+
+      <div class="shop-banner">
+        <div>
+          <span class="card-kicker">ЗАРАБАТЫВАЙ И ТРАТЬ</span>
+          <h2>Монеты за новые территории</h2>
+          <p>1 монета за каждые 1 000 м². Шлемы, броня и оружие — косметические предметы.</p>
+        </div>
+        <div class="shop-balance"><span id="shopBalance">50</span><small>монет</small></div>
+      </div>
+
+      <div id="shopItems" class="shop-categories"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH"
+          crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
+          integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu"
+          crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js"
+          integrity="sha384-2gzcIyrtB96QDjrxsFcJ1O461CWiXJ8fiHgIkJLwTgy4WTktHXTOXt4dviXz9Y5Q"
+          crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
+          integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u"
+          crossorigin="anonymous"></script>
+  <script src="online-config.js"></script>
+  <script src="ivanovo-urban-okrug.js"></script>
+  <script src="back.js"></script>
+</body>
+</html>
