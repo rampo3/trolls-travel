@@ -5,6 +5,9 @@ const LOCAL_TEST_MODE = new URLSearchParams(location.search).get("test") === "1"
   && (location.protocol === "file:"
     || ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname));
 const STORAGE_KEY = LOCAL_TEST_MODE ? `${BASE_STORAGE_KEY}:test` : BASE_STORAGE_KEY;
+const PLAYER_PROGRESS_OWNER_KEY = `${STORAGE_KEY}:player-progress-owner`;
+const PLAYER_PROGRESS_SOURCE_KEY = `${STORAGE_KEY}:player-progress-source`;
+const PLAYER_PROGRESS_TABLE = "player_progress";
 const PLAYABLE_WORLD_AREA_M2 = 107_455_488;
 const COINS_PER_CAPTURED_AREA_M2 = 1_000;
 const ECONOMY_VERSION = 1;
@@ -137,9 +140,154 @@ function saveState() {
     game = { ...game, ...latest, capturedZones: latest.capturedZones };
     coinsAtLastLocalSave = game.coins;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(game));
+    schedulePlayerProgressSave();
   } catch {
     showToast("Не удалось сохранить прогресс в этом браузере.", true);
   }
+}
+
+function normalizePlayerProgress(value) {
+  const saved = value && typeof value === "object" && !Array.isArray(value)
+    ? value
+    : {};
+  const legacyItemIds = {
+    "helmet-horns": "helmet-viking",
+    "armor-fur": "armor-scandinavian"
+  };
+  const owned = Array.isArray(saved.owned)
+    ? saved.owned
+      .filter(id => typeof id === "string")
+      .map(id => legacyItemIds[id] || id)
+    : [];
+  const equipped = { ...defaultState.equipped, ...(saved.equipped || {}) };
+  equipped.helmet = legacyItemIds[equipped.helmet] || equipped.helmet;
+  equipped.armor = legacyItemIds[equipped.armor] || equipped.armor;
+  const capturedZones = mergeCapturedZones([], saved.capturedZones);
+
+  return {
+    economyVersion: ECONOMY_VERSION,
+    coins: Number.isSafeInteger(saved.coins) && saved.coins >= 0
+      ? saved.coins
+      : defaultState.coins,
+    capturedArea: Number.isFinite(saved.capturedArea) && saved.capturedArea >= 0
+      ? saved.capturedArea
+      : 0,
+    captureCount: capturedZones.length,
+    playerNickname: normalizeNickname(saved.playerNickname) || DEFAULT_PLAYER_NICKNAME,
+    territoryColor: isValidTerritoryColor(saved.territoryColor)
+      ? saved.territoryColor.toLowerCase()
+      : DEFAULT_TERRITORY_COLOR,
+    capturedZones,
+    shareTerritories: saved.shareTerritories === true,
+    shareTerritoriesConsentVersion:
+      Number.isSafeInteger(saved.shareTerritoriesConsentVersion)
+        ? Math.max(0, saved.shareTerritoriesConsentVersion)
+        : 0,
+    owned: [...new Set([...defaultState.owned, ...owned])],
+    equipped
+  };
+}
+
+function calculateProgressStats(zones) {
+  const uniqueZones = [];
+  let capturedArea = 0;
+  let captureCount = 0;
+
+  zones.forEach(zone => {
+    const newArea = calculateNewTerritoryArea(zone.points, uniqueZones);
+    if (newArea > 0.5) {
+      capturedArea += newArea;
+      captureCount += 1;
+    }
+    uniqueZones.push(zone);
+  });
+
+  return { capturedArea, captureCount };
+}
+
+function mergePlayerProgress(remoteValue, localValue, isSameAccount, coinsBaseline = null) {
+  const remote = normalizePlayerProgress(remoteValue);
+  const local = normalizePlayerProgress(localValue);
+  const capturedZones = mergeCapturedZones(remote.capturedZones, local.capturedZones);
+  const { capturedArea, captureCount } = calculateProgressStats(capturedZones);
+  const owned = [...new Set([...remote.owned, ...local.owned])];
+  const equipped = { ...remote.equipped };
+
+  for (const type of ["helmet", "armor", "weapon", "skin", "hair"]) {
+    const localItem = local.equipped[type];
+    const remoteItem = remote.equipped[type];
+    const shouldUseLocal = isSameAccount
+      || (localItem !== defaultState.equipped[type]
+        && local.owned.includes(localItem));
+    if (shouldUseLocal && owned.includes(localItem)) equipped[type] = localItem;
+    else if (!owned.includes(remoteItem)) equipped[type] = defaultState.equipped[type];
+  }
+
+  const localHasProfile = isSameAccount
+    || local.playerNickname !== DEFAULT_PLAYER_NICKNAME
+    || local.territoryColor !== DEFAULT_TERRITORY_COLOR;
+
+  return {
+    ...remote,
+    coins: isSameAccount
+      ? coinsBaseline == null
+        ? Math.max(remote.coins, local.coins)
+        : Math.max(0, remote.coins + local.coins - coinsBaseline)
+      : remote.coins + Math.max(
+        0,
+        local.coins - (coinsBaseline ?? defaultState.coins)
+      ),
+    capturedArea,
+    captureCount,
+    playerNickname: localHasProfile ? local.playerNickname : remote.playerNickname,
+    territoryColor: localHasProfile ? local.territoryColor : remote.territoryColor,
+    capturedZones,
+    shareTerritories: isSameAccount
+      ? local.shareTerritories
+      : remote.shareTerritories && local.shareTerritories,
+    shareTerritoriesConsentVersion: Math.min(
+      remote.shareTerritoriesConsentVersion,
+      local.shareTerritoriesConsentVersion
+    ),
+    owned,
+    equipped
+  };
+}
+
+function getPlayerProgressOwner() {
+  try {
+    return localStorage.getItem(PLAYER_PROGRESS_OWNER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function getPlayerProgressSource() {
+  try {
+    return localStorage.getItem(PLAYER_PROGRESS_SOURCE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function setPlayerProgressOwnership(userId) {
+  localStorage.setItem(PLAYER_PROGRESS_OWNER_KEY, userId);
+  localStorage.setItem(PLAYER_PROGRESS_SOURCE_KEY, userId);
+}
+
+function schedulePlayerProgressSave() {
+  if (!progressSyncReady
+    || !onlineClient
+    || !onlineUser
+    || onlineUser.is_anonymous
+    || !onlineUserId
+    || onlineUserId !== progressSyncUserId) return;
+
+  clearTimeout(progressSaveTimer);
+  progressSaveTimer = setTimeout(() => {
+    progressSaveTimer = null;
+    persistPlayerProgress(progressSyncUserId);
+  }, 750);
 }
 
 const cosmetics = [
@@ -381,6 +529,19 @@ navButtons.forEach(button => {
 
 function catalogItem(id) {
   return cosmetics.find(item => item.id === id);
+}
+
+function cosmeticIcon(item) {
+  const stroke = 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+  const icons = {
+    helmet: `<svg viewBox="0 0 48 48" ${stroke} aria-hidden="true"><path d="M10 30a14 14 0 0 1 28 0"/><path d="M8 30h32"/><path d="M22 30v6a4 4 0 0 1-8 0"/><path d="M24 16v-4"/></svg>`,
+    armor: `<svg viewBox="0 0 48 48" ${stroke} aria-hidden="true"><path d="M17 12l7 4 7-4 6 5-3 6v13H14V23l-3-6 6-5Z"/><path d="M24 16v20"/></svg>`,
+    weapon: `<svg viewBox="0 0 48 48" ${stroke} aria-hidden="true"><path d="M14 38 34 12"/><path d="M26 12h10v10"/><path d="M10 34l6 6"/><path d="M12 30l6 6"/></svg>`
+  };
+  if (item.id.endsWith("-none")) {
+    return `<svg viewBox="0 0 48 48" ${stroke} aria-hidden="true"><path d="M14 24h20"/></svg>`;
+  }
+  return icons[item.type] || icons.weapon;
 }
 
 function populateSelect(selectId, type) {
@@ -1264,9 +1425,188 @@ let onlineTerritoriesLayer = null;
 let onlineClient = null;
 let onlineUserId = null;
 let onlineUser = null;
+let progressSyncReady = false;
+let progressSyncUserId = null;
+let progressSyncPromise = null;
+let progressSyncPromiseUserId = null;
+let progressSyncGeneration = 0;
+let progressSaveTimer = null;
+let progressSavePromise = Promise.resolve();
 let onlineRefreshTimer = null;
 let onlineMoveTimer = null;
 let onlineRefreshSequence = 0;
+
+function progressCoinsBaselineKey(userId) {
+  return `${PLAYER_PROGRESS_OWNER_KEY}:${userId}:coins`;
+}
+
+function getProgressCoinsBaseline(userId) {
+  try {
+    const stored = localStorage.getItem(progressCoinsBaselineKey(userId));
+    if (stored === null || stored.trim() === "") return null;
+    const value = Number(stored);
+    return Number.isSafeInteger(value) && value >= 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+async function persistPlayerProgress(userId) {
+  const snapshot = normalizePlayerProgress(game);
+  const saveOperation = progressSavePromise.catch(() => false).then(async () => {
+    if (!onlineClient
+      || !progressSyncReady
+      || userId !== progressSyncUserId
+      || userId !== onlineUserId
+      || !onlineUser
+      || onlineUser.is_anonymous) return false;
+
+    try {
+      const { error } = await withOnlineTimeout(
+        onlineClient
+          .from(PLAYER_PROGRESS_TABLE)
+          .upsert(
+            {
+              user_id: userId,
+              game_state: snapshot,
+              updated_at: new Date().toISOString()
+            },
+            { onConflict: "user_id" }
+          )
+      );
+      if (error) throw error;
+
+      localStorage.setItem(progressCoinsBaselineKey(userId), String(snapshot.coins));
+      return true;
+    } catch (error) {
+      console.error("Player progress could not be synchronized:", error);
+      setOnlineStatus(
+        "Прогресс сохранён в браузере, но не синхронизирован с аккаунтом. Выполни supabase-player-progress.sql и перезагрузи страницу.",
+        true
+      );
+      return false;
+    }
+  });
+
+  progressSavePromise = saveOperation;
+  return saveOperation;
+}
+
+async function syncPlayerProgress(user) {
+  if (!onlineClient || !user || user.is_anonymous) return false;
+
+  if (progressSyncPromise && progressSyncPromiseUserId === user.id) {
+    return progressSyncPromise;
+  }
+
+  const generation = ++progressSyncGeneration;
+  progressSyncPromiseUserId = user.id;
+  const operation = loadPlayerProgress(user, generation);
+  progressSyncPromise = operation;
+
+  try {
+    return await operation;
+  } finally {
+    if (progressSyncPromise === operation) {
+      progressSyncPromise = null;
+      progressSyncPromiseUserId = null;
+    }
+  }
+}
+
+async function loadPlayerProgress(user, generation) {
+  progressSyncReady = false;
+  clearTimeout(progressSaveTimer);
+  progressSaveTimer = null;
+
+  try {
+    await progressSavePromise;
+    if (generation !== progressSyncGeneration || onlineUserId !== user.id) return false;
+
+    const { data, error } = await withOnlineTimeout(
+      onlineClient
+        .from(PLAYER_PROGRESS_TABLE)
+        .select("game_state")
+        .eq("user_id", user.id)
+        .maybeSingle()
+    );
+    if (error) throw error;
+    if (generation !== progressSyncGeneration || onlineUserId !== user.id) return false;
+
+    const localOwner = getPlayerProgressOwner();
+    const localSource = getPlayerProgressSource();
+    const localState = normalizePlayerProgress(game);
+    const remoteState = data
+      ? normalizePlayerProgress(data.game_state)
+      : null;
+    const sameAccountProgress = localOwner === user.id
+      || (localOwner === "guest" && localSource === user.id);
+    const localCoinsBaseline = localSource
+      ? getProgressCoinsBaseline(localSource)
+      : null;
+    let merged;
+
+    if (!remoteState) {
+      if (sameAccountProgress) {
+        merged = localState;
+      } else if (!localOwner || localOwner === "guest") {
+        merged = mergePlayerProgress(
+          defaultState,
+          localState,
+          false,
+          localCoinsBaseline
+        );
+      } else {
+        merged = normalizePlayerProgress(defaultState);
+      }
+    } else if (sameAccountProgress) {
+      merged = mergePlayerProgress(
+        remoteState,
+        localState,
+        true,
+        localCoinsBaseline
+      );
+    } else if (!localOwner || localOwner === "guest") {
+      merged = mergePlayerProgress(
+        remoteState,
+        localState,
+        false,
+        localCoinsBaseline
+      );
+    } else {
+      merged = remoteState;
+    }
+
+    game = merged;
+    coinsAtLastLocalSave = game.coins;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(game));
+    setPlayerProgressOwnership(user.id);
+    progressSyncUserId = user.id;
+    progressSyncReady = true;
+
+    const saved = await persistPlayerProgress(user.id);
+    updateWallet();
+    updateAppearanceControls();
+    renderShop();
+    renderProfileControls();
+    redrawCapturedTerritories(false);
+    updateMapStats();
+    return saved;
+  } catch (error) {
+    if (generation !== progressSyncGeneration || onlineUserId !== user.id) return false;
+    progressSyncReady = false;
+    console.error("Player progress could not be loaded:", error);
+    setOnlineStatus(
+      "Прогресс остаётся на устройстве, но облачная синхронизация недоступна. Выполни supabase-player-progress.sql и перезагрузи страницу.",
+      true
+    );
+    setAuthStatus(
+      "Аккаунт доступен, но игровой прогресс пока сохранён только в этом браузере.",
+      true
+    );
+    return false;
+  }
+}
 
 function setOnlineStatus(message, isError = false) {
   const status = document.getElementById("onlineStatus");
@@ -1438,10 +1778,20 @@ function authErrorMessage(error) {
 async function updateOnlineIdentity(user) {
   onlineUser = user || null;
   onlineUserId = onlineUser?.id || null;
+  const progressSynced = onlineUser && !onlineUser.is_anonymous
+    ? await syncPlayerProgress(onlineUser)
+    : true;
   if (onlineUser && !onlineUser.is_anonymous) applyAccountProfile(onlineUser);
   renderAuthState(onlineUser);
+  if (onlineUser && !onlineUser.is_anonymous && !progressSynced) {
+    setAuthStatus(
+      "Аккаунт доступен, но игровой прогресс пока сохранён только в этом браузере.",
+      true
+    );
+  }
   redrawCapturedTerritories(false);
   await refreshOnlineTerritories();
+  return progressSynced;
 }
 
 async function createPlayerAccount() {
@@ -1483,15 +1833,27 @@ async function createPlayerAccount() {
     );
     if (error) throw error;
 
-    await updateOnlineIdentity(data.user);
+    const progressSynced = await updateOnlineIdentity(data.user);
     passwordInput.value = "";
     if (data.user.email_confirmed_at) {
       enterGame();
       showToast("Аккаунт создан. Текущий игрок и его территории сохранены.");
+      if (!progressSynced) {
+        setAuthStatus(
+          "Аккаунт создан, но прогресс пока хранится только в этом браузере. Проверь настройку облачного сохранения.",
+          true
+        );
+      }
     } else {
       setAuthStatus(
         `Аккаунт почти создан. Подтверди почту ${emailInput.value.trim()} по ссылке из письма, чтобы завершить регистрацию. Игрок и его ID сохранены.`
       );
+      if (!progressSynced) {
+        setAuthStatus(
+          "Аккаунт почти создан. Подтверди почту; прогресс пока сохранён только в этом браузере. Проверь настройку облачного сохранения.",
+          true
+        );
+      }
       showToast("Подтверди почту по ссылке из письма, чтобы завершить регистрацию.");
     }
   } catch (error) {
@@ -1568,7 +1930,7 @@ async function loginPlayerAccount() {
   if (!emailInput.reportValidity() || !passwordInput.reportValidity()) return;
 
   if (onlineUser?.is_anonymous && !window.confirm(
-    "Вход переключит игру на выбранный аккаунт. Опубликованные территории текущего гостя останутся привязаны к гостю. Чтобы сохранить этого игрока, выбери «Создать аккаунт и сохранить игрока»."
+    "Вход объединит локальный прогресс гостя с прогрессом выбранного аккаунта. Уже опубликованные территории останутся привязаны к гостевой сессии."
   )) {
     return;
   }
@@ -1581,10 +1943,16 @@ async function loginPlayerAccount() {
     });
     if (error) throw error;
 
-    await updateOnlineIdentity(data.user);
+    const progressSynced = await updateOnlineIdentity(data.user);
     passwordInput.value = "";
     enterGame();
     showToast(`Выполнен вход: ${data.user.email}.`);
+    if (!progressSynced) {
+      setAuthStatus(
+        "Вход выполнен, но игровой прогресс пока сохранён только в этом браузере. Проверь настройку облачного сохранения.",
+        true
+      );
+    }
   } catch (error) {
     console.error("Player account sign-in failed:", error);
     setAuthStatus(authErrorMessage(error), true);
@@ -1598,14 +1966,21 @@ async function logoutPlayerAccount() {
 
   setAuthBusy(true);
   try {
+    if (progressSyncReady && onlineUserId === progressSyncUserId) {
+      clearTimeout(progressSaveTimer);
+      progressSaveTimer = null;
+      await persistPlayerProgress(progressSyncUserId);
+    }
+
     const { error: signOutError } = await onlineClient.auth.signOut();
     if (signOutError) throw signOutError;
 
     const { data, error } = await onlineClient.auth.signInAnonymously();
     if (error) throw error;
+    localStorage.setItem(PLAYER_PROGRESS_OWNER_KEY, "guest");
     await updateOnlineIdentity(data.user);
     showAuthLanding();
-    setAuthStatus("Вышел из аккаунта. Игра продолжится как гость.");
+    setAuthStatus("Вышел из аккаунта. Прогресс останется на устройстве в гостевом режиме.");
   } catch (error) {
     console.error("Player account sign-out failed:", error);
     setAuthStatus(authErrorMessage(error), true);
@@ -1648,12 +2023,36 @@ async function initializeOnline() {
   const deleteButton = document.getElementById("deleteOnlineTerritoriesButton");
   const registerButton = document.getElementById("registerAccountButton");
   const loginButton = document.getElementById("loginAccountButton");
+  const registerModeButton = document.getElementById("registerModeButton");
+  const loginModeButton = document.getElementById("loginModeButton");
+  const passwordInput = document.getElementById("authPassword");
   const logoutButton = document.getElementById("logoutAccountButton");
   const continueGuestButton = document.getElementById("continueGuestButton");
   const saveProfileButton = document.getElementById("saveProfileButton");
   const territoryColorInput = document.getElementById("territoryColorInput");
   const territoryColorPalette = document.getElementById("territoryColorPalette");
 
+  const setAuthMode = mode => {
+    const registering = mode === "register";
+    passwordInput.autocomplete = registering ? "new-password" : "current-password";
+    passwordInput.placeholder = registering
+      ? "Не менее 12 символов"
+      : "Пароль аккаунта";
+    if (registering) passwordInput.minLength = 12;
+    else passwordInput.removeAttribute("minlength");
+    registerButton.hidden = !registering;
+    loginButton.hidden = registering;
+    registerModeButton.classList.toggle("primary-button", registering);
+    registerModeButton.classList.toggle("secondary-button", !registering);
+    loginModeButton.classList.toggle("primary-button", !registering);
+    loginModeButton.classList.toggle("secondary-button", registering);
+    registerModeButton.setAttribute("aria-pressed", String(registering));
+    loginModeButton.setAttribute("aria-pressed", String(!registering));
+  };
+
+  setAuthMode("login");
+  registerModeButton.addEventListener("click", () => setAuthMode("register"));
+  loginModeButton.addEventListener("click", () => setAuthMode("login"));
   registerButton.addEventListener("click", createPlayerAccount);
   loginButton.addEventListener("click", loginPlayerAccount);
   logoutButton.addEventListener("click", logoutPlayerAccount);
@@ -1741,18 +2140,49 @@ async function initializeOnline() {
     onlineUserId = session?.user?.id || null;
     if (!onlineUserId) throw new Error("Не удалось создать игровую сессию.");
     onlineUser = session.user;
+    const progressSynced = onlineUser.is_anonymous
+      ? true
+      : await syncPlayerProgress(onlineUser);
     if (!onlineUser.is_anonymous) applyAccountProfile(onlineUser);
     renderAuthState(onlineUser);
+    if (!onlineUser.is_anonymous && !progressSynced) {
+      setAuthStatus(
+        "Аккаунт доступен, но игровой прогресс пока сохранён только в этом браузере.",
+        true
+      );
+    }
     if (!onlineUser.is_anonymous) enterGame();
     onlineClient.auth.onAuthStateChange((event, nextSession) => {
       const previousUserId = onlineUserId;
       onlineUser = nextSession?.user || null;
       onlineUserId = onlineUser?.id || null;
-      if (onlineUser && !onlineUser.is_anonymous
-        && previousUserId !== onlineUserId) {
-        applyAccountProfile(onlineUser);
+      if (previousUserId !== onlineUserId) {
+        progressSyncGeneration += 1;
+        progressSyncReady = false;
+        progressSyncUserId = null;
+        clearTimeout(progressSaveTimer);
+        progressSaveTimer = null;
       }
       renderAuthState(onlineUser);
+
+      if (onlineUser && !onlineUser.is_anonymous
+        && previousUserId !== onlineUserId) {
+        const nextUser = onlineUser;
+        setTimeout(async () => {
+          if (onlineUserId !== nextUser.id) return;
+          const progressSynced = await syncPlayerProgress(nextUser);
+          if (onlineUserId !== nextUser.id) return;
+          applyAccountProfile(nextUser);
+          renderAuthState(nextUser);
+          if (!progressSynced) {
+            setAuthStatus(
+              "Аккаунт доступен, но игровой прогресс пока сохранён только в этом браузере.",
+              true
+            );
+          }
+          enterGame();
+        }, 0);
+      }
 
       if (previousUserId !== onlineUserId || event === "USER_UPDATED") {
         setTimeout(() => {
@@ -1763,7 +2193,12 @@ async function initializeOnline() {
     });
 
     redrawCapturedTerritories(false);
-    setOnlineStatus("Подключено. Чужие территории отображаются на карте.");
+    setOnlineStatus(
+      progressSynced
+        ? "Подключено. Чужие территории отображаются на карте."
+        : "Подключено; облачная синхронизация прогресса пока недоступна.",
+      !progressSynced
+    );
     await refreshOnlineTerritories();
 
     clearInterval(onlineRefreshTimer);
@@ -2605,11 +3040,7 @@ function startRoute() {
   setRouteButtons();
   setGpsStatus("Маршрут записывается. Пройди и замкни контур.", "ok");
 
-  watchId = navigator.geolocation.watchPosition(
-    onPositionUpdate,
-    handleGeoError,
-    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
-  );
+  startGpsWatch();
 }
 
 function onPositionUpdate(position) {
@@ -2702,6 +3133,21 @@ function stopGpsWatch() {
   }
 }
 
+function startGpsWatch() {
+  watchId = navigator.geolocation.watchPosition(
+    onPositionUpdate,
+    handleGeoError,
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+  );
+}
+
+function resumeRouteAfterFailedFinish() {
+  finishInProgress = false;
+  tracking = true;
+  startGpsWatch();
+  setRouteButtons();
+}
+
 async function finishRoute() {
   if (!tracking || finishInProgress) return;
 
@@ -2713,7 +3159,7 @@ async function finishRoute() {
   if (routePoints.length < 5) {
     setGpsStatus("Маршрут слишком короткий — нужно пройти больше точек.", "error");
     showToast("Недостаточно точек для захвата территории.", true);
-    finishInProgress = false;
+    resumeRouteAfterFailedFinish();
     return;
   }
 
@@ -2724,6 +3170,7 @@ async function finishRoute() {
   if (gap > ROUTE_CLOSE_DISTANCE_M) {
     setGpsStatus("Маршрут не замкнут: вернись ближе к точке старта.", "error");
     showToast("Замкни маршрут рядом с начальной точкой.", true);
+    resumeRouteAfterFailedFinish();
     return;
   }
 
@@ -2735,12 +3182,14 @@ async function finishRoute() {
     if (!isTerritoryWithinPlayableArea(polygonPoints)) {
       setGpsStatus("Контур выходит за границу городского округа Иваново.", "error");
       showToast("Захват возможен только внутри городского округа Иваново.", true);
+      resumeRouteAfterFailedFinish();
       return;
     }
   } catch (error) {
     console.error("Playable-area validation failed:", error);
     setGpsStatus("Не удалось проверить границу игрового района.", "error");
     showToast("Захват не выполнен: не удалось проверить игровую границу.", true);
+    resumeRouteAfterFailedFinish();
     return;
   }
 
@@ -2749,6 +3198,7 @@ async function finishRoute() {
   if (area < MIN_CAPTURE_AREA_M2) {
     setGpsStatus("Площадь участка меньше минимальной.", "error");
     showToast(`Нужна площадь не меньше ${MIN_CAPTURE_AREA_M2} м².`, true);
+    resumeRouteAfterFailedFinish();
     return;
   }
 
@@ -2759,18 +3209,32 @@ async function finishRoute() {
     console.error("New territory area could not be calculated:", error);
     setGpsStatus("Не удалось рассчитать новую площадь. Захват не выполнен.", "error");
     showToast("Не удалось проверить пересечения территорий. Захват не сохранён.", true);
+    resumeRouteAfterFailedFinish();
     return;
   }
 
   if (newArea < MIN_CAPTURE_AREA_M2) {
     setGpsStatus("Вся территория уже захвачена или новой площади меньше минимума.", "error");
     showToast(`Нужно не меньше ${MIN_CAPTURE_AREA_M2} м² новой территории.`, true);
+    resumeRouteAfterFailedFinish();
     return;
   }
 
   if (game.shareTerritories && onlineClient) {
     setOnlineStatus("Проверяю, можно ли поглотить чужую территорию…");
-    const result = await tryEatTerritory(polygonPoints);
+    let result;
+    try {
+      result = await tryEatTerritory(polygonPoints);
+    } catch (error) {
+      console.error("Territory eating failed:", error);
+      setGpsStatus(
+        "Не удалось обновить чужую территорию. Проверь подключение к общей карте.",
+        "error"
+      );
+      showToast("Захват не сохранён: не удалось проверить чужую территорию.", true);
+      resumeRouteAfterFailedFinish();
+      return;
+    }
 
     if (result?.eaten) {
       const eatenAreaM2 = Number(result.eatenAreaM2) || 0;
@@ -2790,6 +3254,7 @@ async function finishRoute() {
         "error"
       );
       showToast("Захват не сохранён: не удалось проверить чужую территорию.", true);
+      resumeRouteAfterFailedFinish();
       return;
     }
   }

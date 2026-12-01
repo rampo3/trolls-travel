@@ -1,0 +1,13 @@
+{
+  "name": "trolls-travel-modular",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Modular rewrite of trolls-travel (territory capture PWA for Ivanovo)",
+  "type": "module",
+  "scripts": {
+    "dev": "echo \"Open index.html via a local static server (npx serve public) after wiring assets\"",
+    "check": "node --check src/main.js"
+  },
+  "keywords": ["pwa", "geolocation", "leaflet", "supabase"],
+  "license": "UNLICENSED"
+}
